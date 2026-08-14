@@ -31,6 +31,19 @@ The models remain independent:
 
 These are scenario outputs. Their spread is not a statistical confidence interval, and the database does not interpolate or average them.
 
+### Precalculated historical functions
+
+`function_fits` and `function_segments` turn the historical world-population series and each published cumulative-birth/death checkpoint series into evaluable piecewise functions. They use a shape-preserving piecewise cubic Hermite interpolating polynomial (PCHIP). This method passes through every source value, preserves local monotonicity, and avoids the oscillation of a single high-degree polynomial.
+
+Every segment uses the normalized equation:
+
+```text
+t = (year - start_year) / (end_year - start_year)
+y = a + b*t + c*t^2 + d*t^3
+```
+
+The coefficients `a` through `d` are stored in `function_segments`. Fits are defined only on their stored inclusive interval; extrapolation is deliberately unsupported. The world population fit stops at the final estimate in 2023, and cumulative-model fits exclude checkpoints classified as projections.
+
 ## Year convention
 
 Years are signed integers:
@@ -52,6 +65,8 @@ Use `date_label` from `cumulative_birth_checkpoint_details` when displaying mode
 | `metrics` | Metric definitions and units |
 | `observations` | Normalized numeric time-series values |
 | `cumulative_birth_checkpoint_details` | Assumptions attached to model checkpoints |
+| `function_fits` | Fit identity, provenance, validity interval, and diagnostics |
+| `function_segments` | Precalculated piecewise-cubic coefficients |
 | `metadata` | Build and schema metadata |
 
 ## Application views
@@ -63,6 +78,7 @@ Use `date_label` from `cumulative_birth_checkpoint_details` when displaying mode
 | `v_world_demography` | Population and births aligned by year |
 | `v_cumulative_birth_models` | Published model checkpoints and implied dead share |
 | `v_prb2022_un_approx_trajectory` | Approximate PRB 2022 cumulative baseline extended with UN WPP 2024 births through 2100 |
+| `v_historical_functions` | Historical fit metadata and coefficients |
 
 The derived trajectory starts with PRB's published mid-2022 cumulative total and its own 2022 population. Later rows add UN WPP 2024 births using a midyear approximation: half of the starting year, all intervening years, and half of the displayed year. They use matching UN/OWID midyear population values. This splice is explicitly approximate because PRB and UN use different revisions and the source does not specify a day-level cumulative-birth timestamp. It does not use PRB's older WPP 2022 future projections, although those published checkpoints remain available in the PRB model.
 

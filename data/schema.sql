@@ -93,6 +93,43 @@ CREATE TABLE cumulative_birth_checkpoint_details (
     )
 ) STRICT;
 
+CREATE TABLE function_fits (
+    fit_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(source_id),
+    model_id TEXT REFERENCES models(model_id),
+    location_id INTEGER NOT NULL REFERENCES locations(location_id),
+    quantity TEXT NOT NULL CHECK (
+        quantity IN ('population', 'cumulative_births', 'cumulative_deaths')
+    ),
+    method TEXT NOT NULL CHECK (method = 'pchip'),
+    start_year INTEGER NOT NULL,
+    end_year INTEGER NOT NULL,
+    input_point_count INTEGER NOT NULL CHECK (input_point_count >= 2),
+    segment_count INTEGER NOT NULL CHECK (segment_count = input_point_count - 1),
+    rmse REAL NOT NULL CHECK (rmse >= 0),
+    max_abs_error REAL NOT NULL CHECK (max_abs_error >= 0),
+    notes TEXT,
+    CHECK (start_year < end_year)
+) STRICT;
+
+CREATE TABLE function_segments (
+    fit_id TEXT NOT NULL REFERENCES function_fits(fit_id) ON DELETE CASCADE,
+    segment_index INTEGER NOT NULL CHECK (segment_index >= 0),
+    start_year INTEGER NOT NULL,
+    end_year INTEGER NOT NULL,
+    coefficient_a REAL NOT NULL,
+    coefficient_b REAL NOT NULL,
+    coefficient_c REAL NOT NULL,
+    coefficient_d REAL NOT NULL,
+    PRIMARY KEY (fit_id, segment_index),
+    UNIQUE (fit_id, start_year),
+    CHECK (start_year < end_year)
+) STRICT;
+
+CREATE INDEX function_fits_lookup
+ON function_fits(quantity, model_id, location_id);
+
 CREATE VIEW v_world_population AS
 SELECT o.year, o.value AS population, o.status, o.source_id, o.is_interpolated
 FROM observations o
@@ -210,3 +247,31 @@ SELECT
     END AS derivation
 FROM aligned a
 ORDER BY a.year;
+
+CREATE VIEW v_historical_functions AS
+SELECT
+    f.fit_id,
+    f.name,
+    f.source_id,
+    f.quantity,
+    f.model_id,
+    l.location_key,
+    f.method,
+    f.start_year AS fit_start_year,
+    f.end_year AS fit_end_year,
+    f.input_point_count,
+    f.segment_count,
+    f.rmse,
+    f.max_abs_error,
+    s.segment_index,
+    s.start_year,
+    s.end_year,
+    s.coefficient_a,
+    s.coefficient_b,
+    s.coefficient_c,
+    s.coefficient_d,
+    f.notes
+FROM function_fits f
+JOIN function_segments s USING (fit_id)
+JOIN locations l USING (location_id)
+ORDER BY f.fit_id, s.segment_index;

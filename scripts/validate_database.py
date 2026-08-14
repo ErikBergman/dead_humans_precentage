@@ -28,6 +28,10 @@ def validate(database: Path) -> list[str]:
         ("population observations", scalar(connection, "SELECT count(*) FROM observations WHERE metric_id='population'") > 50_000),
         ("birth observations", scalar(connection, "SELECT count(*) FROM observations WHERE metric_id='births'") > 20_000),
         ("model checkpoints", scalar(connection, "SELECT count(*) FROM v_cumulative_birth_models") == 48),
+        ("twelve historical functions", scalar(connection, "SELECT count(*) FROM function_fits") == 12),
+        ("function segment totals", scalar(connection, "SELECT count(*) FROM function_segments") == scalar(connection, "SELECT sum(segment_count) FROM function_fits")),
+        ("fits reproduce anchors", scalar(connection, "SELECT max(max_abs_error) FROM function_fits") < 0.001),
+        ("historical fits do not include projections", scalar(connection, "SELECT max(end_year) FROM function_fits WHERE fit_id='owid_world_population_historical'") == 2023),
         ("world population begins 10000 BCE", scalar(connection, "SELECT min(year) FROM v_world_population") == -10000),
         ("world population ends 2100", scalar(connection, "SELECT max(year) FROM v_world_population") == 2100),
         ("world births begin 1950", scalar(connection, "SELECT min(year) FROM v_world_births") == 1950),
@@ -46,6 +50,13 @@ def validate(database: Path) -> list[str]:
                 FROM v_cumulative_birth_models
             )
             SELECT count(*) FROM ordered WHERE previous IS NOT NULL AND cumulative_births < previous
+        """) == 0),
+        ("no decreasing fitted cumulative segments", scalar(connection, """
+            SELECT count(*) FROM function_segments s
+            JOIN function_fits f USING (fit_id)
+            WHERE f.quantity IN ('cumulative_births', 'cumulative_deaths')
+              AND (coefficient_a < 0 OR
+                   coefficient_a + coefficient_b + coefficient_c + coefficient_d < coefficient_a)
         """) == 0),
     ]
     for name, passed in checks:

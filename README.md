@@ -28,6 +28,7 @@ The generated SQLite database is [`data/human_population.sqlite3`](data/human_po
 - Annual live births from 1950 through 2100.
 - Estimate/projection boundaries preserved explicitly.
 - 48 cumulative-birth checkpoints from six published model series.
+- 12 source-specific historical functions stored as shape-preserving cubic segments.
 - Model assumptions, citations, URLs, retrieval timestamps, and source-file SHA-256 checksums.
 - Read-oriented views for the future graph viewer.
 

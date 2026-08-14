@@ -36,6 +36,17 @@ class AppTestCase(unittest.TestCase):
         self.assertEqual(trajectory["points"][0]["year"], 2022)
         self.assertEqual(trajectory["points"][-1]["year"], 2100)
 
+    def test_historical_functions(self) -> None:
+        payload = self.client.get("/api/historical-functions?model=prb_2022").json
+        self.assertFalse(payload["extrapolation"])
+        self.assertIn("t =", payload["formula"])
+        self.assertEqual(len(payload["fits"]), 3)
+        cumulative = next(fit for fit in payload["fits"] if fit["quantity"] == "cumulative_births")
+        self.assertEqual(cumulative["method"], "pchip")
+        self.assertEqual(cumulative["anchor_years"][0], -190000)
+        self.assertEqual(cumulative["anchor_years"][-1], 2022)
+        self.assertEqual(len(cumulative["segments"]), cumulative["segment_count"])
+
     def test_unknown_location(self) -> None:
         response = self.client.get("/api/population?location=not-real")
         self.assertEqual(response.status_code, 404)

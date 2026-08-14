@@ -15,6 +15,8 @@ from datetime import datetime, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
+from fit_historical_models import fit_historical_models
+
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DATABASE = ROOT / "data" / "human_population.sqlite3"
@@ -354,14 +356,16 @@ def build(database: Path, population_url: str, births_url: str) -> None:
         population_count = ingest_population(connection, population_raw, releases[0][0], locations)
         births_count = ingest_births(connection, births_raw, releases[1][0], locations)
         checkpoint_count = ingest_checkpoints(connection, locations)
+        historical_fit_count = fit_historical_models(connection)
 
         metadata = {
-            "schema_version": "1",
+            "schema_version": "2",
             "built_at_utc": retrieved_at,
             "year_encoding": "Astronomical integer convention in imported/model series: negative=BCE, positive=CE; year 0 is retained only where a source model uses it.",
             "population_observation_count": str(population_count),
             "birth_observation_count": str(births_count),
             "cumulative_birth_checkpoint_count": str(checkpoint_count),
+            "historical_function_count": str(historical_fit_count),
             "warning": "Prehistoric values are model reconstructions, not observed counts. Do not average models without an explicit statistical rationale.",
         }
         connection.executemany("INSERT INTO metadata VALUES (?, ?)", metadata.items())

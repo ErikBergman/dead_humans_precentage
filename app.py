@@ -130,6 +130,38 @@ def create_app(test_config: dict | None = None) -> Flask:
             points=[dict(row) for row in rows],
         )
 
+    @app.get("/api/historical-functions")
+    def historical_functions():
+        connection = get_db()
+        model_id = request.args.get("model")
+        fits = connection.execute(
+            """SELECT fit_id, name, source_id, model_id, location_key, quantity,
+                      method, fit_start_year AS start_year, fit_end_year AS end_year,
+                      input_point_count, segment_count, rmse, max_abs_error, notes
+               FROM v_historical_functions
+               WHERE segment_index = 0
+                 AND (? IS NULL OR model_id IS NULL OR model_id = ?)
+               ORDER BY quantity, model_id""",
+            (model_id, model_id),
+        ).fetchall()
+        result = []
+        for fit in fits:
+            item = dict(fit)
+            segments = connection.execute(
+                """SELECT segment_index, start_year, end_year,
+                          coefficient_a, coefficient_b, coefficient_c, coefficient_d
+                   FROM function_segments WHERE fit_id = ? ORDER BY segment_index""",
+                (fit["fit_id"],),
+            ).fetchall()
+            item["segments"] = [dict(segment) for segment in segments]
+            item["anchor_years"] = [segments[0]["start_year"], *[segment["end_year"] for segment in segments]]
+            result.append(item)
+        return jsonify(
+            formula="y = a + b*t + c*t^2 + d*t^3; t = (year - start_year) / (end_year - start_year)",
+            extrapolation=False,
+            fits=result,
+        )
+
     @app.get("/api/sources")
     def sources():
         rows = get_db().execute(

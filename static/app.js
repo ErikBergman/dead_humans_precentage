@@ -12,6 +12,7 @@ const state = {
   population: [],
   models: [],
   trajectory: [],
+  fits: [],
   modelId: "prb_2022",
   visible: { population: true, cumulative: true, deaths: true },
   logarithmic: false,
@@ -69,7 +70,7 @@ async function fetchDataset(url) {
   if (!response.ok) throw new Error(`Data API unavailable (${response.status})`);
   const payload = await response.json();
   completedLoads += 1;
-  setLoadingProgress(8 + completedLoads * 27, `Loading datasets… ${completedLoads} of 3`);
+  setLoadingProgress(8 + completedLoads * 21, `Loading datasets… ${completedLoads} of 4`);
   return payload;
 }
 
@@ -107,6 +108,41 @@ function modelSeries(metric) {
   }));
 }
 
+function selectedFit(quantity, modelId = state.modelId) {
+  return state.fits.find((fit) => fit.quantity === quantity && fit.model_id === modelId);
+}
+
+function evaluateSegment(segment, year) {
+  const t = (year - segment.start_year) / (segment.end_year - segment.start_year);
+  return segment.coefficient_a
+    + segment.coefficient_b * t
+    + segment.coefficient_c * t * t
+    + segment.coefficient_d * t * t * t;
+}
+
+function sampleFit(fit, subdivisions = 10) {
+  if (!fit) return [];
+  const points = [];
+  fit.segments.forEach((segment, segmentIndex) => {
+    for (let step = segmentIndex === 0 ? 0 : 1; step <= subdivisions; step += 1) {
+      const year = segment.start_year + (segment.end_year - segment.start_year) * step / subdivisions;
+      points.push({ year, value: evaluateSegment(segment, year), status: "historical_function" });
+    }
+  });
+  return points;
+}
+
+function fitSeries(quantity) {
+  const fit = selectedFit(quantity);
+  const rawMetric = quantity === "cumulative_births" ? "cumulative" : "deaths";
+  const fitPoints = sampleFit(fit);
+  return {
+    points: fitPoints.length ? fitPoints : modelSeries(rawMetric),
+    anchorYears: fit?.anchor_years,
+    markers: modelSeries(rawMetric),
+  };
+}
+
 function trajectorySeries(metric) {
   const key = metric === "cumulative" ? "cumulative_births" : "cumulative_deaths";
   return state.trajectory.map((point) => ({ year: point.year, value: point[key], status: point.population_status, raw: point }));
@@ -114,13 +150,29 @@ function trajectorySeries(metric) {
 
 function visibleSeries() {
   const series = [];
-  if (state.visible.population) series.push({ id: "population", color: palette.population, width: 2.4, points: state.population });
+  if (state.visible.population) {
+    const populationFit = state.fits.find((fit) => fit.quantity === "population" && fit.model_id == null);
+    const historical = sampleFit(populationFit, 4);
+    series.push({
+      id: "population",
+      color: palette.population,
+      width: 2.4,
+      points: historical.length ? historical : state.population,
+      anchorYears: populationFit?.anchor_years,
+    });
+    if (populationFit) {
+      const future = state.population.filter((point) => point.year >= populationFit.end_year);
+      series.push({ id: "population-future", color: palette.population, width: 2, points: future, dashed: true });
+    }
+  }
   if (state.visible.cumulative) {
-    series.push({ id: "cumulative", color: palette.cumulative, width: 2.6, points: modelSeries("cumulative"), dots: true });
+    const fitted = fitSeries("cumulative_births");
+    series.push({ id: "cumulative", color: palette.cumulative, width: 2.6, ...fitted });
     if (state.modelId === "prb_2022") series.push({ id: "cumulative-future", color: palette.cumulative, width: 2.2, points: trajectorySeries("cumulative"), dashed: true });
   }
   if (state.visible.deaths) {
-    series.push({ id: "deaths", color: palette.deaths, width: 2.1, points: modelSeries("deaths"), dots: true });
+    const fitted = fitSeries("cumulative_deaths");
+    series.push({ id: "deaths", color: palette.deaths, width: 2.1, ...fitted });
     if (state.modelId === "prb_2022") series.push({ id: "deaths-future", color: palette.deaths, width: 1.8, points: trajectorySeries("deaths"), dashed: true });
   }
   return series;
@@ -129,9 +181,13 @@ function visibleSeries() {
 function activeDataYears() {
   const years = new Set();
   visibleSeries().forEach((series) => {
-    series.points.forEach((point) => {
-      if (Number.isFinite(point.year) && Number.isFinite(point.value)) years.add(point.year);
-    });
+    if (series.anchorYears) {
+      series.anchorYears.forEach((year) => years.add(year));
+    } else {
+      series.points.forEach((point) => {
+        if (Number.isFinite(point.year) && Number.isFinite(point.value)) years.add(point.year);
+      });
+    }
   });
 
   // Keep navigation usable if every expression has been switched off.
@@ -297,12 +353,12 @@ function drawSeries(series) {
   });
   context.stroke();
 
-  if (series.dots) {
+  if (series.markers) {
     context.setLineDash([]);
     context.fillStyle = "#fbfaf6";
     context.strokeStyle = series.color;
     context.lineWidth = 1.7;
-    points.forEach((point) => {
+    series.markers.filter((point) => point.year >= state.bounds.xMin && point.year <= state.bounds.xMax && point.value > 0).forEach((point) => {
       const x = xToPixel(point.year);
       const y = yToPixel(point.value);
       context.beginPath(); context.arc(x, y, 3.6, 0, Math.PI * 2); context.fill(); context.stroke();
@@ -393,14 +449,16 @@ async function loadSources() {
 async function initialize() {
   try {
     setLoadingProgress(8, "Loading 117,000 years of humanity…");
-    const [populationPayload, modelsPayload, trajectoryPayload] = await Promise.all([
+    const [populationPayload, modelsPayload, trajectoryPayload, functionsPayload] = await Promise.all([
       fetchDataset("/api/population"),
       fetchDataset("/api/cumulative-models"),
       fetchDataset("/api/trajectory"),
+      fetchDataset("/api/historical-functions"),
     ]);
     state.population = populationPayload.points;
     state.models = modelsPayload;
     state.trajectory = trajectoryPayload.points;
+    state.fits = functionsPayload.fits;
     modelSelect.innerHTML = state.models.map((model) => `<option value="${model.model_id}">${model.name}</option>`).join("");
     modelSelect.value = state.modelId;
     updateReadout(state.trajectory[0]);
