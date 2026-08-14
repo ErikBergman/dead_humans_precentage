@@ -553,5 +553,84 @@ document.querySelector("#sources-button").addEventListener("click", async () => 
 document.querySelector("#close-sources").addEventListener("click", () => sourcesDialog.close());
 sourcesDialog.addEventListener("click", (event) => { if (event.target === sourcesDialog) sourcesDialog.close(); });
 
+const scenarioForm = document.querySelector("#scenario-form");
+const scenarioType = document.querySelector("#scenario-type");
+const scenarioDuration = document.querySelector("#scenario-duration");
+const scenarioList = document.querySelector("#scenario-list");
+const scenarioCount = document.querySelector("#scenario-count");
+const scenarioOffset = document.querySelector("#scenario-offset");
+const scenarioConstraint = document.querySelector("#scenario-constraint");
+const scenarioBaseYear = new Date().getFullYear();
+let scenarioDrafts = [];
+let scenarioDraftSequence = 0;
+
+document.querySelector("#scenario-base-year").textContent = `From ${scenarioBaseYear}`;
+
+function showScenarioConstraint(message = "") {
+  scenarioConstraint.textContent = message;
+  scenarioConstraint.hidden = !message;
+}
+
+function renderScenarioDrafts() {
+  const ordered = [...scenarioDrafts].sort((left, right) => left.offset - right.offset || left.id - right.id);
+  scenarioCount.textContent = `${ordered.length} ${ordered.length === 1 ? "draft" : "drafts"}`;
+  if (!ordered.length) {
+    scenarioList.innerHTML = '<p class="scenario-empty">No future events added.</p>';
+  } else {
+    scenarioList.innerHTML = ordered.map((draft) => `
+      <article class="scenario-draft${draft.terminal ? " terminal" : ""}">
+        <strong>${draft.label}</strong>
+        <p class="scenario-start">Starts in ${(scenarioBaseYear + draft.offset).toLocaleString()} CE</p>
+        <p>+${draft.offset.toLocaleString()} years · lasts ${draft.duration.toLocaleString()} ${draft.duration === 1 ? "year" : "years"}${draft.terminal ? " · timeline ends" : ""}</p>
+        <button class="scenario-remove" type="button" data-draft-id="${draft.id}" aria-label="Remove ${draft.label}">×</button>
+      </article>`).join("");
+  }
+
+  const extinction = scenarioDrafts.find((draft) => draft.terminal);
+  scenarioOffset.max = extinction ? String(Math.max(1, extinction.offset - 1)) : "10000";
+  if (extinction && Number(scenarioOffset.value) >= extinction.offset) {
+    scenarioOffset.value = Math.max(1, extinction.offset - 1);
+  }
+}
+
+scenarioType.addEventListener("change", () => {
+  scenarioDuration.value = scenarioType.selectedOptions[0].dataset.duration;
+  showScenarioConstraint();
+});
+
+scenarioForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const offset = Number(scenarioOffset.value);
+  const duration = Number(scenarioDuration.value);
+  const label = scenarioType.selectedOptions[0].textContent;
+  const terminal = scenarioType.value === "total-extinction";
+  if (!Number.isFinite(offset) || !Number.isFinite(duration) || offset < 1 || duration < 1) return;
+
+  const extinction = scenarioDrafts.find((draft) => draft.terminal);
+  if (extinction && offset >= extinction.offset) {
+    showScenarioConstraint(`The timeline ends in ${(scenarioBaseYear + extinction.offset).toLocaleString()} CE. Choose an earlier start year.`);
+    return;
+  }
+  if (terminal && scenarioDrafts.some((draft) => draft.offset >= offset)) {
+    showScenarioConstraint("Move or remove events at or after this extinction year first.");
+    return;
+  }
+
+  scenarioDraftSequence += 1;
+  scenarioDrafts.push({ id: scenarioDraftSequence, type: scenarioType.value, label, offset, duration, terminal });
+  showScenarioConstraint(terminal ? `Timeline capped at ${(scenarioBaseYear + offset).toLocaleString()} CE.` : "");
+  renderScenarioDrafts();
+});
+
+scenarioOffset.addEventListener("input", () => showScenarioConstraint());
+
+scenarioList.addEventListener("click", (event) => {
+  const button = event.target.closest(".scenario-remove");
+  if (!button) return;
+  scenarioDrafts = scenarioDrafts.filter((draft) => draft.id !== Number(button.dataset.draftId));
+  showScenarioConstraint();
+  renderScenarioDrafts();
+});
+
 new ResizeObserver(render).observe(frame);
 initialize();

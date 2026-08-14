@@ -15,6 +15,10 @@ class AppTestCase(unittest.TestCase):
         self.assertIn(b"Humanity, Counted", response.data)
         self.assertIn(b'role="progressbar"', response.data)
         self.assertIn(b"/static/app.js?v=", response.data)
+        self.assertIn(b'id="scenario-form"', response.data)
+        self.assertIn(b'value="100"', response.data)
+        self.assertIn(b"Global baby boom", response.data)
+        self.assertIn(b"Global total extinction catastrophe", response.data)
 
     def test_health(self) -> None:
         response = self.client.get("/api/health")

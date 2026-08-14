@@ -126,6 +126,62 @@
         <p id="readout-note">PRB 2022 published checkpoint</p>
       </div>
     </section>
+
+    <aside class="scenario-panel" aria-labelledby="scenario-heading">
+      <div class="scenario-heading">
+        <p class="eyebrow">Future laboratory</p>
+        <h2 id="scenario-heading">Add a scenario</h2>
+        <p>Build a sequence of hypothetical events. Drafts will not alter the graph yet.</p>
+      </div>
+
+      <form id="scenario-form" class="scenario-form">
+        <label for="scenario-offset">
+          <span>Years into the future</span>
+          <small id="scenario-base-year">Event start</small>
+        </label>
+        <div class="number-field">
+          <input id="scenario-offset" name="offset" type="number" min="1" max="10000" step="1" value="100" required>
+          <span>years</span>
+        </div>
+
+        <label for="scenario-type">
+          <span>Type of scenario</span>
+          <small>Choose an event</small>
+        </label>
+        <select id="scenario-type" name="type">
+          <option value="baby-boom" data-duration="25">Global baby boom</option>
+          <option value="slow-growth" data-duration="100">Slow population growth</option>
+          <option value="slow-decrease" data-duration="100">Slow population decrease</option>
+          <option value="near-extinction" data-duration="5">Global near-extinction catastrophe</option>
+          <option value="total-extinction" data-duration="1">Global total extinction catastrophe</option>
+        </select>
+
+        <label for="scenario-duration">
+          <span>Time length</span>
+          <small>Duration of effect</small>
+        </label>
+        <div class="number-field">
+          <input id="scenario-duration" name="duration" type="number" min="1" max="10000" step="1" value="100" required>
+          <span>years</span>
+        </div>
+
+        <button class="scenario-submit" type="submit">
+          <span aria-hidden="true">＋</span>
+          Add to timeline
+        </button>
+        <p id="scenario-constraint" class="scenario-constraint" role="status" hidden></p>
+      </form>
+
+      <div class="scenario-queue">
+        <div class="queue-heading">
+          <h3>Scenario queue</h3>
+          <span id="scenario-count">0 drafts</span>
+        </div>
+        <div id="scenario-list" class="scenario-list">
+          <p class="scenario-empty">No future events added.</p>
+        </div>
+      </div>
+    </aside>
   </main>
 
   <dialog id="sources-dialog">
