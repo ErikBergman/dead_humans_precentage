@@ -250,6 +250,7 @@ button { color: inherit; }
   font-family: "DM Mono", monospace;
   font-size: 11px;
 }
+.loading-state[hidden] { display: none !important; }
 .loading-copy { display: flex; align-items: center; gap: 12px; }
 .loading-spinner { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--orange); border-radius: 50%; animation: spin .8s linear infinite; }
 .loading-track {
