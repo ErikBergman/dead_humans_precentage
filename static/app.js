@@ -126,6 +126,77 @@ function visibleSeries() {
   return series;
 }
 
+function activeDataYears() {
+  const years = new Set();
+  visibleSeries().forEach((series) => {
+    series.points.forEach((point) => {
+      if (Number.isFinite(point.year) && Number.isFinite(point.value)) years.add(point.year);
+    });
+  });
+
+  // Keep navigation usable if every expression has been switched off.
+  if (years.size < 2) {
+    state.population.forEach((point) => years.add(point.year));
+  }
+  return [...years].sort((left, right) => left - right);
+}
+
+function constrainXBounds(proposedMin, proposedMax) {
+  const years = activeDataYears();
+  if (years.length < 2) return [proposedMin, proposedMax];
+
+  const dataMin = years[0];
+  const dataMax = years[years.length - 1];
+  const dataSpan = dataMax - dataMin;
+  let xMin = proposedMin;
+  let xMax = proposedMax;
+  let span = xMax - xMin;
+
+  if (!Number.isFinite(span) || span <= 0 || span >= dataSpan) return [dataMin, dataMax];
+
+  if (xMin < dataMin) {
+    xMax += dataMin - xMin;
+    xMin = dataMin;
+  }
+  if (xMax > dataMax) {
+    xMin -= xMax - dataMax;
+    xMax = dataMax;
+  }
+  xMin = Math.max(dataMin, xMin);
+  xMax = Math.min(dataMax, xMax);
+
+  const visibleYears = years.filter((year) => year >= xMin && year <= xMax);
+  if (visibleYears.length >= 2) return [xMin, xMax];
+
+  // Find the nearest adjacent pair to the intended viewport center. This pair
+  // defines the tightest meaningful horizontal view for the loaded series.
+  const center = (xMin + xMax) / 2;
+  let insertion = years.findIndex((year) => year >= center);
+  if (insertion === -1) insertion = years.length - 1;
+
+  const candidatePairs = [];
+  if (insertion > 0) candidatePairs.push([years[insertion - 1], years[insertion]]);
+  if (insertion < years.length - 1) candidatePairs.push([years[insertion], years[insertion + 1]]);
+  const pair = candidatePairs.sort((left, right) => {
+    const leftDistance = Math.abs((left[0] + left[1]) / 2 - center);
+    const rightDistance = Math.abs((right[0] + right[1]) / 2 - center);
+    return leftDistance - rightDistance;
+  })[0] || [dataMin, dataMax];
+
+  const pairSpan = pair[1] - pair[0];
+  const padding = Math.max(pairSpan * 0.04, dataSpan * 1e-9);
+  xMin = Math.max(dataMin, pair[0] - padding);
+  xMax = Math.min(dataMax, pair[1] + padding);
+  span = xMax - xMin;
+
+  if (span <= 0) return [dataMin, dataMax];
+  return [xMin, xMax];
+}
+
+function applyXBounds(proposedMin, proposedMax) {
+  [state.bounds.xMin, state.bounds.xMax] = constrainXBounds(proposedMin, proposedMax);
+}
+
 function plotBox() {
   return { left: 66, right: canvas.clientWidth - 22, top: 27, bottom: canvas.clientHeight - 42 };
 }
@@ -288,8 +359,7 @@ function render() {
 }
 
 function setBounds(xMin, xMax) {
-  state.bounds.xMin = xMin;
-  state.bounds.xMax = xMax;
+  applyXBounds(xMin, xMax);
   state.bounds.yMin = 0;
   state.bounds.yMax = 130_000_000_000;
   render();
@@ -349,6 +419,7 @@ document.querySelectorAll(".visibility-toggle").forEach((button) => {
     state.visible[id] = !state.visible[id];
     card.classList.toggle("active", state.visible[id]);
     button.setAttribute("aria-pressed", String(state.visible[id]));
+    applyXBounds(state.bounds.xMin, state.bounds.xMax);
     render();
   });
 });
@@ -357,6 +428,7 @@ modelSelect.addEventListener("change", () => {
   state.modelId = modelSelect.value;
   const model = selectedModel();
   updateReadout(model.points[model.points.length - 1]);
+  applyXBounds(state.bounds.xMin, state.bounds.xMax);
   render();
 });
 
@@ -390,8 +462,7 @@ canvas.addEventListener("pointermove", (event) => {
     const box = plotBox();
     const yearPerPixel = (state.dragStart.xMax - state.dragStart.xMin) / (box.right - box.left);
     const shift = (event.offsetX - state.dragStart.x) * yearPerPixel;
-    state.bounds.xMin = state.dragStart.xMin - shift;
-    state.bounds.xMax = state.dragStart.xMax - shift;
+    applyXBounds(state.dragStart.xMin - shift, state.dragStart.xMax - shift);
   }
   render();
 });
@@ -415,8 +486,7 @@ canvas.addEventListener("wheel", (event) => {
   const factor = event.deltaY > 0 ? 1.18 : 0.84;
   const left = focus - state.bounds.xMin;
   const right = state.bounds.xMax - focus;
-  state.bounds.xMin = focus - left * factor;
-  state.bounds.xMax = focus + right * factor;
+  applyXBounds(focus - left * factor, focus + right * factor);
   render();
 }, { passive: false });
 
