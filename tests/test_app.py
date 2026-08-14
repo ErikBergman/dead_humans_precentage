@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+import unittest
+
+from app import create_app
+
+
+class AppTestCase(unittest.TestCase):
+    def setUp(self) -> None:
+        self.client = create_app({"TESTING": True}).test_client()
+
+    def test_index(self) -> None:
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"Humanity, Counted", response.data)
+
+    def test_health(self) -> None:
+        response = self.client.get("/api/health")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["status"], "ok")
+
+    def test_world_population(self) -> None:
+        response = self.client.get("/api/population")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["location"], "OWID_WRL")
+        self.assertEqual(response.json["points"][0]["year"], -10000)
+        self.assertEqual(response.json["points"][-1]["year"], 2100)
+
+    def test_models_and_trajectory(self) -> None:
+        models = self.client.get("/api/cumulative-models").json
+        trajectory = self.client.get("/api/trajectory").json
+        self.assertEqual(len(models), 6)
+        self.assertTrue(trajectory["approximate"])
+        self.assertEqual(trajectory["points"][0]["year"], 2022)
+        self.assertEqual(trajectory["points"][-1]["year"], 2100)
+
+    def test_unknown_location(self) -> None:
+        response = self.client.get("/api/population?location=not-real")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("error", response.json)
+
+
+if __name__ == "__main__":
+    unittest.main()

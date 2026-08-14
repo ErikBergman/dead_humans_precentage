@@ -2,7 +2,23 @@
 
 A data-backed population explorer for studying what share of all humans ever born are dead at a given point in time.
 
-The repository currently contains the harmonized data layer. It combines long-run population reconstructions, modern population and birth estimates, UN projections, and several competing models of cumulative humans ever born. The graph viewer will be built on top of this database.
+The repository combines a harmonized population database with a first Flask-based interactive graph viewer. It brings together long-run population reconstructions, modern population and birth estimates, UN projections, and several competing models of cumulative humans ever born.
+
+## Run the explorer
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e .
+.venv/bin/flask --app app run
+```
+
+Open `http://127.0.0.1:5000`. The draft interface supports model switching, timeline presets, linear/logarithmic vertical scales, hover readouts, scroll-to-zoom, drag-to-pan, and in-app source inspection.
+
+Run the web tests with:
+
+```bash
+.venv/bin/python -m unittest discover -s tests -v
+```
 
 ## Database
 

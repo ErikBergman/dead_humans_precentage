@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore historical population and estimates of every human ever born.">
+  <title>Humanity, Counted</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Humanity, Counted home">
+      <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span>Humanity, Counted</span>
+    </a>
+    <div class="topbar-meta">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span>6 models</span>
+      <span class="separator">/</span>
+      <span>10,000 BCE–2100</span>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <aside class="expression-panel">
+      <div class="panel-intro">
+        <p class="eyebrow">Population laboratory</p>
+        <h1>Who is alive.<br>Who came before.</h1>
+        <p>Explore population evidence without hiding where observation ends and modelling begins.</p>
+      </div>
+
+      <div class="expression-list" aria-label="Graph series">
+        <article class="expression-card active" data-series="population">
+          <button class="visibility-toggle blue" type="button" aria-label="Toggle population series" aria-pressed="true"></button>
+          <div>
+            <span class="expression-number">01</span>
+            <h2>People alive</h2>
+            <p>HYDE · Gapminder · UN WPP 2024</p>
+          </div>
+        </article>
+
+        <article class="expression-card active" data-series="cumulative">
+          <button class="visibility-toggle orange" type="button" aria-label="Toggle cumulative births series" aria-pressed="true"></button>
+          <div>
+            <span class="expression-number">02</span>
+            <h2>Ever born</h2>
+            <label for="model-select" class="sr-only">Cumulative population model</label>
+            <select id="model-select"></select>
+          </div>
+        </article>
+
+        <article class="expression-card active" data-series="deaths">
+          <button class="visibility-toggle charcoal" type="button" aria-label="Toggle cumulative deaths series" aria-pressed="true"></button>
+          <div>
+            <span class="expression-number">03</span>
+            <h2>Already dead</h2>
+            <p>Ever born − model population</p>
+          </div>
+        </article>
+      </div>
+
+      <div class="method-note">
+        <span class="method-icon">!</span>
+        <p><strong>Not one truth.</strong> Prehistoric totals are competing reconstructions. Switch models to expose the spread.</p>
+      </div>
+
+      <button id="sources-button" class="text-button" type="button">View data provenance <span>↗</span></button>
+    </aside>
+
+    <section class="workspace">
+      <div class="graph-toolbar">
+        <div class="range-controls" role="group" aria-label="Timeline presets">
+          <button type="button" data-range="deep">Deep history</button>
+          <button type="button" data-range="civilization" class="selected">Civilization</button>
+          <button type="button" data-range="modern">Modern</button>
+          <button type="button" data-range="future">Future</button>
+        </div>
+        <div class="view-controls">
+          <button id="scale-button" type="button" title="Toggle vertical scale">Linear Y</button>
+          <button id="reset-button" type="button" title="Reset graph view" aria-label="Reset graph view">⌂</button>
+        </div>
+      </div>
+
+      <div class="graph-frame" id="graph-frame">
+        <canvas id="graph" aria-label="Interactive graph of human population through time"></canvas>
+        <div id="loading" class="loading-state">
+          <span></span>
+          Loading 117,000 years of humanity…
+        </div>
+        <div id="tooltip" class="graph-tooltip" hidden></div>
+        <div class="axis-label y-label">people</div>
+        <div class="graph-help">scroll to zoom · drag to pan</div>
+      </div>
+
+      <div class="readout" aria-live="polite">
+        <div class="readout-year">
+          <span>Selected checkpoint</span>
+          <strong id="readout-year">2022 CE</strong>
+        </div>
+        <dl>
+          <div>
+            <dt><span class="swatch blue"></span>Alive</dt>
+            <dd id="alive-value">—</dd>
+          </div>
+          <div>
+            <dt><span class="swatch orange"></span>Ever born</dt>
+            <dd id="born-value">—</dd>
+          </div>
+          <div>
+            <dt><span class="swatch charcoal"></span>Dead</dt>
+            <dd id="dead-value">—</dd>
+          </div>
+          <div class="accent-stat">
+            <dt>Share dead</dt>
+            <dd id="percent-value">—</dd>
+          </div>
+        </dl>
+        <p id="readout-note">PRB 2022 published checkpoint</p>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="sources-dialog">
+    <div class="dialog-heading">
+      <div>
+        <p class="eyebrow">Trace every line</p>
+        <h2>Sources & methodology</h2>
+      </div>
+      <button id="close-sources" type="button" aria-label="Close sources">×</button>
+    </div>
+    <div id="sources-list" class="sources-list"></div>
+  </dialog>
+
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</body>
+</html>
