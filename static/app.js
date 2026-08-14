@@ -34,16 +34,34 @@ const context = canvas.getContext("2d");
 const tooltip = document.querySelector("#tooltip");
 const modelSelect = document.querySelector("#model-select");
 const loadingState = document.querySelector("#loading");
-const loadingTrack = loadingState.querySelector(".loading-track");
-const loadingProgress = document.querySelector("#loading-progress");
-const loadingMessage = document.querySelector("#loading-message");
+let loadingTrack = loadingState?.querySelector(".loading-track") || null;
+let loadingProgress = loadingState?.querySelector("#loading-progress") || null;
+let loadingMessage = loadingState?.querySelector("#loading-message") || null;
 let completedLoads = 0;
 
+function ensureLoadingElements() {
+  if (!loadingState || (loadingTrack && loadingProgress)) return;
+
+  loadingTrack = document.createElement("div");
+  loadingTrack.className = "loading-track";
+  loadingTrack.setAttribute("role", "progressbar");
+  loadingTrack.setAttribute("aria-label", "Loading population data");
+  loadingTrack.setAttribute("aria-valuemin", "0");
+  loadingTrack.setAttribute("aria-valuemax", "100");
+  loadingTrack.setAttribute("aria-valuenow", "8");
+
+  loadingProgress = document.createElement("i");
+  loadingProgress.id = "loading-progress";
+  loadingTrack.append(loadingProgress);
+  loadingState.append(loadingTrack);
+}
+
 function setLoadingProgress(value, message) {
+  ensureLoadingElements();
   const bounded = Math.max(0, Math.min(100, value));
-  loadingProgress.style.width = `${bounded}%`;
-  loadingTrack.setAttribute("aria-valuenow", String(bounded));
-  if (message) loadingMessage.textContent = message;
+  if (loadingProgress) loadingProgress.style.width = `${bounded}%`;
+  if (loadingTrack) loadingTrack.setAttribute("aria-valuenow", String(bounded));
+  if (message && loadingMessage) loadingMessage.textContent = message;
 }
 
 async function fetchDataset(url) {

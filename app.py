@@ -16,6 +16,11 @@ def create_app(test_config: dict | None = None) -> Flask:
     if test_config:
         app.config.update(test_config)
 
+    def asset_version(filename: str) -> int:
+        return (ROOT / "static" / filename).stat().st_mtime_ns
+
+    app.jinja_env.globals["asset_version"] = asset_version
+
     def get_db() -> sqlite3.Connection:
         if "database" not in g:
             database = Path(app.config["DATABASE"])

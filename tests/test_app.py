@@ -14,6 +14,7 @@ class AppTestCase(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"Humanity, Counted", response.data)
         self.assertIn(b'role="progressbar"', response.data)
+        self.assertIn(b"/static/app.js?v=", response.data)
 
     def test_health(self) -> None:
         response = self.client.get("/api/health")
