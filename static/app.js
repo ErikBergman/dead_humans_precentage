@@ -33,6 +33,27 @@ const frame = document.querySelector("#graph-frame");
 const context = canvas.getContext("2d");
 const tooltip = document.querySelector("#tooltip");
 const modelSelect = document.querySelector("#model-select");
+const loadingState = document.querySelector("#loading");
+const loadingTrack = loadingState.querySelector(".loading-track");
+const loadingProgress = document.querySelector("#loading-progress");
+const loadingMessage = document.querySelector("#loading-message");
+let completedLoads = 0;
+
+function setLoadingProgress(value, message) {
+  const bounded = Math.max(0, Math.min(100, value));
+  loadingProgress.style.width = `${bounded}%`;
+  loadingTrack.setAttribute("aria-valuenow", String(bounded));
+  if (message) loadingMessage.textContent = message;
+}
+
+async function fetchDataset(url) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Data API unavailable (${response.status})`);
+  const payload = await response.json();
+  completedLoads += 1;
+  setLoadingProgress(8 + completedLoads * 27, `Loading datasets… ${completedLoads} of 3`);
+  return payload;
+}
 
 function formatYear(year) {
   if (year < 0) return `${Math.abs(Math.round(year)).toLocaleString()} BCE`;
@@ -283,21 +304,23 @@ async function loadSources() {
 
 async function initialize() {
   try {
-    const [populationResponse, modelsResponse, trajectoryResponse] = await Promise.all([
-      fetch("/api/population"), fetch("/api/cumulative-models"), fetch("/api/trajectory"),
+    setLoadingProgress(8, "Loading 117,000 years of humanity…");
+    const [populationPayload, modelsPayload, trajectoryPayload] = await Promise.all([
+      fetchDataset("/api/population"),
+      fetchDataset("/api/cumulative-models"),
+      fetchDataset("/api/trajectory"),
     ]);
-    if (![populationResponse, modelsResponse, trajectoryResponse].every((response) => response.ok)) throw new Error("Data API unavailable");
-    const populationPayload = await populationResponse.json();
     state.population = populationPayload.points;
-    state.models = await modelsResponse.json();
-    state.trajectory = (await trajectoryResponse.json()).points;
+    state.models = modelsPayload;
+    state.trajectory = trajectoryPayload.points;
     modelSelect.innerHTML = state.models.map((model) => `<option value="${model.model_id}">${model.name}</option>`).join("");
     modelSelect.value = state.modelId;
     updateReadout(state.trajectory[0]);
-    document.querySelector("#loading").hidden = true;
+    setLoadingProgress(100, "Preparing the graph…");
     render();
+    window.setTimeout(() => { loadingState.hidden = true; }, 220);
   } catch (error) {
-    document.querySelector("#loading").innerHTML = `<strong>Could not load the database.</strong> ${error.message}`;
+    loadingState.innerHTML = `<strong>Could not load the database.</strong> ${error.message}`;
   }
 }
 

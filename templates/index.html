@@ -87,8 +87,13 @@
       <div class="graph-frame" id="graph-frame">
         <canvas id="graph" aria-label="Interactive graph of human population through time"></canvas>
         <div id="loading" class="loading-state">
-          <span></span>
-          Loading 117,000 years of humanity…
+          <div class="loading-copy">
+            <span class="loading-spinner" aria-hidden="true"></span>
+            <span id="loading-message">Loading 117,000 years of humanity…</span>
+          </div>
+          <div class="loading-track" role="progressbar" aria-label="Loading population data" aria-valuemin="0" aria-valuemax="100" aria-valuenow="8">
+            <i id="loading-progress"></i>
+          </div>
         </div>
         <div id="tooltip" class="graph-tooltip" hidden></div>
         <div class="axis-label y-label">people</div>

@@ -241,15 +241,33 @@ button { color: inherit; }
   position: absolute;
   inset: 0;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 15px;
   background: var(--white);
   color: var(--muted);
   font-family: "DM Mono", monospace;
   font-size: 11px;
 }
-.loading-state span { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--orange); border-radius: 50%; animation: spin .8s linear infinite; }
+.loading-copy { display: flex; align-items: center; gap: 12px; }
+.loading-spinner { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--orange); border-radius: 50%; animation: spin .8s linear infinite; }
+.loading-track {
+  width: min(300px, calc(100% - 80px));
+  height: 3px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #dedbd2;
+}
+.loading-track i {
+  display: block;
+  width: 8%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--orange);
+  box-shadow: 0 0 12px rgb(229 98 45 / 32%);
+  transition: width .38s cubic-bezier(.2, .75, .25, 1);
+}
 @keyframes spin { to { transform: rotate(360deg); } }
 
 .graph-tooltip {
