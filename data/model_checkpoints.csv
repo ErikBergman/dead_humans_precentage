@@ -1,0 +1,49 @@
+model_id,year,date_label,cumulative_births,population_alive,births_in_prior_interval,crude_birth_rate_low,crude_birth_rate_high,life_expectancy_years,status,notes
+prb_2022,-190000,"190,000 BCE",2,2,,80,80,,reconstruction,"Mathematical seed; PRB leaves cumulative births blank at this first row."
+prb_2022,-50000,"50,000 BCE",7856100002,2000000,7856100000,80,80,,reconstruction,
+prb_2022,-8000,"8,000 BCE",8993889771,5000000,1137789769,80,80,,reconstruction,
+prb_2022,1,"1 CE",55019222125,300000000,46025332354,80,80,,reconstruction,
+prb_2022,1200,"1200 CE",81610565125,450000000,26591343000,60,60,,reconstruction,
+prb_2022,1650,"1650 CE",94392567578,500000000,12782002453,60,60,,reconstruction,
+prb_2022,1750,"1750 CE",97564499091,795000000,3171931513,50,50,,reconstruction,
+prb_2022,1850,"1850 CE",101610739100,1265000000,4046240009,40,40,,reconstruction,
+prb_2022,1900,"1900 CE",104510976956,1656000000,2900237856,40,40,,reconstruction,
+prb_2022,1950,"1950 CE",107901175171,2499000000,3390198215,31,38,,estimate,"PRB reports a birth-rate range of 31-38 per 1,000."
+prb_2022,2000,"2000 CE",113966170055,6149000000,6064994884,22,22,,estimate,
+prb_2022,2010,"2010 CE",115330173460,6986000000,1364003405,20,20,,estimate,
+prb_2022,2022,"2022 CE",117020448575,7963500000,1690275115,17,17,,estimate,
+prb_2022,2035,"2035 CE",118779027464,8899000000,1758578889,16,16,,projection,"PRB projection based on the UN WPP 2022 revision; retained as published, not used as the canonical future series."
+prb_2022,2050,"2050 CE",120847437072,9752000000,2068409608,14,14,,projection,"PRB projection based on the UN WPP 2022 revision; retained as published, not used as the canonical future series."
+haub_2011,-8000,"8,000 BCE",1140000000,5000000,1140000000,80,80,13,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1,"1 CE",47259000000,300000000,46118000000,80,80,13,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1200,"1200 CE",73872000000,450000000,26614000000,60,60,17,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1650,"1650 CE",86686000000,500000000,12813000000,60,60,17,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1750,"1750 CE",89866000000,795000000,3181000000,50,50,22,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1850,"1850 CE",93914000000,1265000000,4047000000,40,40,28,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1900,"1900 CE",96817000000,1656000000,2903000000,40,40,29,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+haub_2011,1945,"1945 CE",99803000000,2516000000,2986000000,33,33,38,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+keyfitz_1966,-5000,"5,000 BCE",13508000000,5000000,13508000000,40,40,25,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+keyfitz_1966,0,"Year 0 (model convention)",26034000000,250000000,12525000000,40,40,25.5,reconstruction,"The source uses year 0 as a mathematical convention; historical calendars have no year 0."
+keyfitz_1966,1650,"1650 CE",51017000000,545000000,24983000000,40,40,25.3,reconstruction,
+keyfitz_1966,1945,"1945 CE",67138000000,3000000000,16121000000,40,40,28.7,reconstruction,
+westing_1981,-40000,"40,000 BCE",2725000000,3000000,2725000000,50,50,20,reconstruction,"Harmonized value from Sanchez-Romero et al. (2017), Table A-1."
+westing_1981,-8000,"8,000 BCE",7739000000,5000000,5014000000,40,40,25,reconstruction,
+westing_1981,0,"Year 0 (model convention)",22009000000,200000000,14270000000,34,34,30,reconstruction,"The source uses year 0 as a mathematical convention; historical calendars have no year 0."
+westing_1981,1650,"1650 CE",37690000000,500000000,15681000000,29,29,35,reconstruction,
+westing_1981,1850,"1850 CE",41682000000,1000000000,3992000000,28,28,40,reconstruction,
+westing_1981,1945,"1945 CE",45951000000,2300000000,4269000000,29,29,45,reconstruction,
+deevey_1960,-298040,"about 298,040 BCE",11782000000,1000000,11782000000,40,40,25,reconstruction,"Dates reproduce the later harmonization's exact-date convention."
+deevey_1960,-23040,"about 23,040 BCE",33126000000,3000000,21344000000,40,40,25,reconstruction,
+deevey_1960,-8040,"about 8,040 BCE",35678000000,5000000,2552000000,40,40,25,reconstruction,
+deevey_1960,-4040,"about 4,040 BCE",40336000000,87000000,4658000000,40,40,25.4,reconstruction,
+deevey_1960,-40,"about 40 BCE",55468000000,133000000,15132000000,35,35,28.7,reconstruction,
+deevey_1960,1650,"1650 CE",72746000000,545000000,17278000000,35,35,29.2,reconstruction,
+deevey_1960,1750,"1750 CE",74958000000,728000000,2212000000,35,35,30.9,reconstruction,
+deevey_1960,1800,"1800 CE",76383000000,906000000,1424000000,35,35,32.2,reconstruction,
+deevey_1960,1900,"1900 CE",80668000000,1610000000,4286000000,35,35,33.3,reconstruction,
+deevey_1960,1945,"1945 CE",83719000000,,3051000000,35,35,35.5,reconstruction,
+bourgeois_pichat_1988,-40000,"40,000 BCE",3840000000,,3840000000,,,,reconstruction,"Published as births before 40,000 BCE."
+bourgeois_pichat_1988,1,"1 CE",42890000000,,39050000000,,,,reconstruction,"39.05 billion births from 40,000 BCE through 1 CE."
+bourgeois_pichat_1988,1750,"1750 CE",65530000000,,22640000000,,,,reconstruction,
+bourgeois_pichat_1988,1950,"1950 CE",75730000000,,10200000000,,,,reconstruction,
+bourgeois_pichat_1988,1987,"1987 CE",80340000000,,4390000000,,,,estimate,"Published total is 80.34 billion; rounded period subtotals do not sum exactly to it."
