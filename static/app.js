@@ -6,6 +6,7 @@ const palette = {
   axis: "#8d938d",
   ink: "#15211d",
   projection: "#e5622d",
+  scenario: "#7654a6",
 };
 
 const state = {
@@ -14,7 +15,7 @@ const state = {
   trajectory: [],
   fits: [],
   modelId: "prb_2022",
-  visible: { population: true, cumulative: true, deaths: true },
+  visible: { population: true, cumulative: true, deaths: true, scenario: true },
   logarithmic: false,
   bounds: { xMin: -10000, xMax: 2100, yMin: 0, yMax: 130_000_000_000 },
   pointer: null,
@@ -148,6 +149,10 @@ function trajectorySeries(metric) {
   return state.trajectory.map((point) => ({ year: point.year, value: point[key], status: point.population_status, raw: point }));
 }
 
+function scenarioPopulationSeries() {
+  return scenarioCurve;
+}
+
 function visibleSeries() {
   const series = [];
   if (state.visible.population) {
@@ -174,6 +179,9 @@ function visibleSeries() {
     const fitted = fitSeries("cumulative_deaths");
     series.push({ id: "deaths", color: palette.deaths, width: 2.1, ...fitted });
     if (state.modelId === "prb_2022") series.push({ id: "deaths-future", color: palette.deaths, width: 1.8, points: trajectorySeries("deaths"), dashed: true });
+  }
+  if (state.visible.scenario && scenarioDrafts.length) {
+    series.push({ id: "scenario", color: palette.scenario, width: 2.8, points: scenarioPopulationSeries(), anchorYears: scenarioCurveAnchorYears });
   }
   return series;
 }
@@ -333,7 +341,10 @@ function drawGrid() {
 
 function drawSeries(series) {
   const box = plotBox();
-  const points = series.points.filter((point) => point.year >= state.bounds.xMin && point.year <= state.bounds.xMax && point.value > 0);
+  const points = series.points.filter((point) => {
+    const validValue = state.logarithmic ? point.value > 0 : point.value >= 0;
+    return point.year >= state.bounds.xMin && point.year <= state.bounds.xMax && validValue;
+  });
   if (!points.length) return;
 
   context.save();
@@ -367,6 +378,31 @@ function drawSeries(series) {
   context.restore();
 }
 
+function drawScenarioWindows() {
+  if (!scenarioDrafts.length) return;
+  const box = plotBox();
+  context.save();
+  context.beginPath();
+  context.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+  context.clip();
+  scenarioDrafts.forEach((draft) => {
+    const startYear = scenarioBaseYear + draft.offset;
+    const endYear = startYear + draft.duration;
+    if (endYear < state.bounds.xMin || startYear > state.bounds.xMax) return;
+    const start = xToPixel(startYear);
+    const end = xToPixel(endYear);
+    context.fillStyle = draft.terminal ? "rgba(21,33,29,.08)" : "rgba(118,84,166,.07)";
+    context.fillRect(start, box.top, Math.max(2, end - start), box.bottom - box.top);
+    context.strokeStyle = draft.terminal ? "rgba(21,33,29,.28)" : "rgba(118,84,166,.3)";
+    context.setLineDash([3, 4]);
+    context.beginPath();
+    context.moveTo(start, box.top);
+    context.lineTo(start, box.bottom);
+    context.stroke();
+  });
+  context.restore();
+}
+
 function nearestPoint(series, targetYear) {
   let nearest = null;
   let distance = Infinity;
@@ -391,12 +427,21 @@ function drawPointer() {
 
   const modelPoint = nearestPoint(selectedModel()?.points || [], year);
   const populationPoint = nearestPoint(state.population, year);
-  const chosen = modelPoint && Math.abs(modelPoint.year - year) < Math.abs((populationPoint?.year ?? Infinity) - year) ? modelPoint : populationPoint;
+  const scenarioPoint = state.visible.scenario ? nearestPoint(scenarioCurve, year) : null;
+  const evidencePoint = modelPoint && Math.abs(modelPoint.year - year) < Math.abs((populationPoint?.year ?? Infinity) - year) ? modelPoint : populationPoint;
+  const chosen = scenarioPoint
+    && year >= scenarioCurve[0]?.year
+    && year <= scenarioCurve[scenarioCurve.length - 1]?.year
+    ? scenarioPoint
+    : evidencePoint;
   if (!chosen) return;
   tooltip.hidden = false;
   tooltip.style.left = `${Math.min(canvas.clientWidth - 155, Math.max(75, state.pointer.x + 13))}px`;
   tooltip.style.top = `${Math.max(12, state.pointer.y - 30)}px`;
-  tooltip.innerHTML = `<strong>${formatYear(chosen.year)}</strong><br>${modelPoint ? selectedModel().name : "Population evidence"}`;
+  const tooltipLabel = chosen === scenarioPoint
+    ? `Scenario population · ${compactNumber(chosen.value)}`
+    : chosen === modelPoint ? selectedModel().name : "Population evidence";
+  tooltip.innerHTML = `<strong>${formatYear(chosen.year)}</strong><br>${tooltipLabel}`;
 }
 
 function render() {
@@ -410,6 +455,7 @@ function render() {
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, width, height);
   drawGrid();
+  drawScenarioWindows();
   visibleSeries().forEach(drawSeries);
   drawPointer();
 }
@@ -563,6 +609,147 @@ const scenarioConstraint = document.querySelector("#scenario-constraint");
 const scenarioBaseYear = new Date().getFullYear();
 let scenarioDrafts = [];
 let scenarioDraftSequence = 0;
+let scenarioCurve = [];
+let scenarioCurveAnchorYears = [];
+
+const scenarioFunctions = {
+  "baby-boom": {
+    kind: "rate",
+    amplitude: 0.018,
+    description: "Smooth fertility pulse · +1.8% annual growth at peak",
+    formula: "P(t) × exp(0.018 · ∫ pulse)",
+  },
+  "slow-growth": {
+    kind: "rate",
+    amplitude: 0.006,
+    description: "Smooth growth pulse · +0.6% annual growth at peak",
+    formula: "P(t) × exp(0.006 · ∫ pulse)",
+  },
+  "slow-decrease": {
+    kind: "rate",
+    amplitude: -0.008,
+    description: "Smooth decline pulse · −0.8% annual growth at peak",
+    formula: "P(t) × exp(−0.008 · ∫ pulse)",
+  },
+  "near-extinction": {
+    kind: "collapse",
+    loss: 0.98,
+    description: "Smooth collapse to 2% of the prior population",
+    formula: "P(t) × (1 − 0.98 · smoothstep)",
+  },
+  "total-extinction": {
+    kind: "collapse",
+    loss: 1,
+    description: "Smooth terminal collapse to zero population",
+    formula: "P(t) × (1 − smoothstep)",
+  },
+};
+
+function clamp(value, minimum, maximum) {
+  return Math.max(minimum, Math.min(maximum, value));
+}
+
+function pulseIntegral(elapsed, duration) {
+  if (elapsed <= 0) return 0;
+  if (elapsed >= duration) return duration / 2;
+  const u = elapsed / duration;
+  return duration * (u / 2 - Math.sin(2 * Math.PI * u) / (4 * Math.PI));
+}
+
+function smoothstep(elapsed, duration) {
+  const u = clamp(elapsed / duration, 0, 1);
+  return u * u * (3 - 2 * u);
+}
+
+function baselinePopulation(year) {
+  const points = state.population;
+  if (!points.length) return 0;
+  if (year <= points[0].year) return points[0].value;
+
+  let low = 0;
+  let high = points.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    if (points[middle].year === year) return points[middle].value;
+    if (points[middle].year < year) low = middle + 1; else high = middle - 1;
+  }
+
+  if (low < points.length) {
+    const left = points[low - 1];
+    const right = points[low];
+    const u = (year - left.year) / (right.year - left.year);
+    return left.value + (right.value - left.value) * u;
+  }
+
+  const last = points[points.length - 1];
+  const reference = points.find((point) => point.year === last.year - 10) || points[points.length - 2];
+  const annualLogRate = Math.log(last.value / reference.value) / (last.year - reference.year);
+  return last.value * Math.exp(annualLogRate * (year - last.year));
+}
+
+function scenarioMultiplier(year) {
+  return scenarioDrafts.reduce((multiplier, draft) => {
+    const startYear = scenarioBaseYear + draft.offset;
+    const elapsed = year - startYear;
+    if (elapsed <= 0) return multiplier;
+    const definition = scenarioFunctions[draft.type];
+    if (definition.kind === "rate") {
+      return multiplier * Math.exp(definition.amplitude * pulseIntegral(elapsed, draft.duration));
+    }
+    return multiplier * (1 - definition.loss * smoothstep(elapsed, draft.duration));
+  }, 1);
+}
+
+function scenarioHorizon() {
+  return Math.ceil(scenarioDrafts.reduce(
+    (latest, draft) => Math.max(latest, scenarioBaseYear + draft.offset + draft.duration + 25),
+    2100,
+  ));
+}
+
+function rebuildScenarioCurve() {
+  if (!scenarioDrafts.length || !state.population.length) {
+    scenarioCurve = [];
+    scenarioCurveAnchorYears = [];
+    return;
+  }
+  const estimated = state.population.filter((point) => point.status !== "projection");
+  const firstYear = Math.max(2023, estimated[estimated.length - 1]?.year || 2023);
+  const lastYear = scenarioHorizon();
+  scenarioCurve = [];
+  scenarioCurveAnchorYears = [];
+  for (let year = firstYear; year <= lastYear; year += 1) scenarioCurveAnchorYears.push(year);
+  const quarterCount = (lastYear - firstYear) * 4;
+  for (let step = 0; step <= quarterCount; step += 1) {
+    const year = firstYear + step / 4;
+    scenarioCurve.push({ year, value: baselinePopulation(year) * scenarioMultiplier(year), status: "scenario" });
+  }
+}
+
+function setSeriesVisibility(id, visible) {
+  state.visible[id] = visible;
+  const card = document.querySelector(`.expression-card[data-series="${id}"]`);
+  card?.classList.toggle("active", visible);
+  const button = card?.querySelector(".visibility-toggle");
+  button?.setAttribute("aria-pressed", String(visible));
+}
+
+function focusScenarioView() {
+  const xMin = Math.max(2020, scenarioBaseYear - 5);
+  const xMax = scenarioHorizon();
+  applyXBounds(xMin, xMax);
+  const values = scenarioCurve
+    .filter((point) => point.year >= state.bounds.xMin && point.year <= state.bounds.xMax)
+    .map((point) => point.value)
+    .filter(Number.isFinite);
+  const baselineValues = state.population
+    .filter((point) => point.year >= state.bounds.xMin && point.year <= state.bounds.xMax)
+    .map((point) => point.value);
+  state.bounds.yMin = 0;
+  state.bounds.yMax = Math.max(1, ...values, ...baselineValues) * 1.12;
+  document.querySelectorAll("[data-range]").forEach((item) => item.classList.remove("selected"));
+  render();
+}
 
 document.querySelector("#scenario-base-year").textContent = `From ${scenarioBaseYear}`;
 
@@ -582,6 +769,8 @@ function renderScenarioDrafts() {
         <strong>${draft.label}</strong>
         <p class="scenario-start">Starts in ${(scenarioBaseYear + draft.offset).toLocaleString()} CE</p>
         <p>+${draft.offset.toLocaleString()} years · lasts ${draft.duration.toLocaleString()} ${draft.duration === 1 ? "year" : "years"}${draft.terminal ? " · timeline ends" : ""}</p>
+        <p>${scenarioFunctions[draft.type].description}</p>
+        <p class="scenario-function">${scenarioFunctions[draft.type].formula}</p>
         <button class="scenario-remove" type="button" data-draft-id="${draft.id}" aria-label="Remove ${draft.label}">×</button>
       </article>`).join("");
   }
@@ -616,10 +805,17 @@ scenarioForm.addEventListener("submit", (event) => {
     return;
   }
 
+  const firstScenario = scenarioDrafts.length === 0;
   scenarioDraftSequence += 1;
   scenarioDrafts.push({ id: scenarioDraftSequence, type: scenarioType.value, label, offset, duration, terminal });
   showScenarioConstraint(terminal ? `Timeline capped at ${(scenarioBaseYear + offset).toLocaleString()} CE.` : "");
   renderScenarioDrafts();
+  rebuildScenarioCurve();
+  if (firstScenario) {
+    setSeriesVisibility("cumulative", false);
+    setSeriesVisibility("deaths", false);
+  }
+  focusScenarioView();
 });
 
 scenarioOffset.addEventListener("input", () => showScenarioConstraint());
@@ -630,6 +826,9 @@ scenarioList.addEventListener("click", (event) => {
   scenarioDrafts = scenarioDrafts.filter((draft) => draft.id !== Number(button.dataset.draftId));
   showScenarioConstraint();
   renderScenarioDrafts();
+  rebuildScenarioCurve();
+  applyXBounds(state.bounds.xMin, state.bounds.xMax);
+  if (scenarioDrafts.length) focusScenarioView(); else render();
 });
 
 new ResizeObserver(render).observe(frame);

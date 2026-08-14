@@ -19,11 +19,20 @@ class AppTestCase(unittest.TestCase):
         self.assertIn(b'value="100"', response.data)
         self.assertIn(b"Global baby boom", response.data)
         self.assertIn(b"Global total extinction catastrophe", response.data)
+        self.assertIn(b"Scenario population", response.data)
 
     def test_health(self) -> None:
         response = self.client.get("/api/health")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json["status"], "ok")
+
+    def test_scenario_math_is_served(self) -> None:
+        response = self.client.get("/static/app.js")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"function pulseIntegral", response.data)
+        self.assertIn(b"function smoothstep", response.data)
+        self.assertIn(b"scenarioMultiplier", response.data)
+        response.close()
 
     def test_world_population(self) -> None:
         response = self.client.get("/api/population")
