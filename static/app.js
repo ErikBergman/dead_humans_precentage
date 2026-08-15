@@ -7,6 +7,7 @@ const palette = {
   ink: "#15211d",
   projection: "#e5622d",
   scenario: "#7654a6",
+  percent: "#9d573b",
 };
 
 const state = {
@@ -17,6 +18,8 @@ const state = {
   modelId: "prb_2022",
   visible: { population: true, cumulative: true, deaths: true, scenario: true },
   logarithmic: false,
+  percentAxis: false,
+  percentBounds: { min: 85, max: 100 },
   bounds: { xMin: -10000, xMax: 2100, yMin: 0, yMax: 130_000_000_000 },
   pointer: null,
   dragging: false,
@@ -144,6 +147,46 @@ function fitSeries(quantity) {
   };
 }
 
+function evaluateFit(fit, year) {
+  if (!fit || year < fit.start_year || year > fit.end_year) return null;
+  const segment = fit.segments.find((item) => year >= item.start_year && year <= item.end_year);
+  return segment ? evaluateSegment(segment, year) : null;
+}
+
+function percentDeadSeries() {
+  if (scenarioDrafts.length && scenarioPercentCurve.length) return scenarioPercentCurve;
+  const birthsFit = selectedFit("cumulative_births");
+  const deathsFit = selectedFit("cumulative_deaths");
+  let points = [];
+  if (birthsFit && deathsFit) {
+    const startYear = Math.max(birthsFit.start_year, deathsFit.start_year);
+    const endYear = Math.min(birthsFit.end_year, deathsFit.end_year);
+    points = sampleFit(birthsFit, 12)
+      .filter((point) => point.year >= startYear && point.year <= endYear)
+      .map((point) => {
+        const deaths = evaluateFit(deathsFit, point.year);
+        return deaths == null || point.value <= 0 ? null : {
+          year: point.year,
+          value: 100 * deaths / point.value,
+          status: "historical_function",
+        };
+      })
+      .filter(Boolean);
+  } else {
+    points = (selectedModel()?.points || [])
+      .filter((point) => point.percent_dead != null)
+      .map((point) => ({ year: point.year, value: point.percent_dead, status: point.source_status }));
+  }
+
+  if (state.modelId === "prb_2022") {
+    const historicalEnd = points[points.length - 1]?.year ?? -Infinity;
+    points.push(...state.trajectory
+      .filter((point) => point.year > historicalEnd && point.percent_dead != null)
+      .map((point) => ({ year: point.year, value: point.percent_dead, status: point.population_status })));
+  }
+  return points;
+}
+
 function trajectorySeries(metric) {
   const key = metric === "cumulative" ? "cumulative_births" : "cumulative_deaths";
   return state.trajectory.map((point) => ({ year: point.year, value: point[key], status: point.population_status, raw: point }));
@@ -262,7 +305,7 @@ function applyXBounds(proposedMin, proposedMax) {
 }
 
 function plotBox() {
-  return { left: 66, right: canvas.clientWidth - 22, top: 27, bottom: canvas.clientHeight - 42 };
+  return { left: 66, right: canvas.clientWidth - (state.percentAxis ? 62 : 22), top: 27, bottom: canvas.clientHeight - 42 };
 }
 
 function xToPixel(year) {
@@ -286,6 +329,12 @@ function normalizedY(value) {
 function yToPixel(value) {
   const box = plotBox();
   return box.bottom - normalizedY(value) * (box.bottom - box.top);
+}
+
+function percentToPixel(value) {
+  const box = plotBox();
+  const normalized = (value - state.percentBounds.min) / (state.percentBounds.max - state.percentBounds.min);
+  return box.bottom - normalized * (box.bottom - box.top);
 }
 
 function niceStep(span, target = 8) {
@@ -378,6 +427,59 @@ function drawSeries(series) {
   context.restore();
 }
 
+function drawPercentAxis() {
+  if (!state.percentAxis) return;
+  const box = plotBox();
+  const points = percentDeadSeries().filter((point) => (
+    point.year >= state.bounds.xMin
+    && point.year <= state.bounds.xMax
+    && point.value >= state.percentBounds.min
+    && point.value <= state.percentBounds.max
+  ));
+
+  context.save();
+  context.globalAlpha = 0.52;
+  context.strokeStyle = palette.percent;
+  context.fillStyle = palette.percent;
+  context.lineWidth = 2;
+  context.lineJoin = "round";
+  context.beginPath();
+  context.rect(box.left, box.top, box.right - box.left, box.bottom - box.top);
+  context.clip();
+  context.beginPath();
+  points.forEach((point, index) => {
+    const x = xToPixel(point.year);
+    const y = percentToPixel(point.value);
+    if (index === 0) context.moveTo(x, y); else context.lineTo(x, y);
+  });
+  context.stroke();
+  context.restore();
+
+  context.save();
+  context.globalAlpha = 0.58;
+  context.strokeStyle = palette.percent;
+  context.fillStyle = palette.percent;
+  context.lineWidth = 1;
+  context.font = '10px "DM Mono", monospace';
+  context.textAlign = "left";
+  context.beginPath();
+  context.moveTo(box.right, box.top);
+  context.lineTo(box.right, box.bottom);
+  context.stroke();
+  for (let value = state.percentBounds.min; value <= state.percentBounds.max; value += 2.5) {
+    const y = percentToPixel(value);
+    context.beginPath();
+    context.moveTo(box.right, y);
+    context.lineTo(box.right + 5, y);
+    context.stroke();
+    context.fillText(`${value}%`, box.right + 8, y + 3);
+  }
+  context.textAlign = "right";
+  context.font = '9px "DM Mono", monospace';
+  context.fillText("DEAD %", canvas.clientWidth - 7, box.top - 10);
+  context.restore();
+}
+
 function drawScenarioWindows() {
   if (!scenarioDrafts.length) return;
   const box = plotBox();
@@ -441,7 +543,9 @@ function drawPointer() {
   const tooltipLabel = chosen === scenarioPoint
     ? `Scenario population · ${compactNumber(chosen.value)}`
     : chosen === modelPoint ? selectedModel().name : "Population evidence";
-  tooltip.innerHTML = `<strong>${formatYear(chosen.year)}</strong><br>${tooltipLabel}`;
+  const percentPoint = state.percentAxis ? nearestPoint(percentDeadSeries(), year) : null;
+  const percentDetail = percentPoint ? `<br>Dead share · ${percentPoint.value.toFixed(2)}%` : "";
+  tooltip.innerHTML = `<strong>${formatYear(chosen.year)}</strong><br>${tooltipLabel}${percentDetail}`;
 }
 
 function render() {
@@ -457,6 +561,7 @@ function render() {
   drawGrid();
   drawScenarioWindows();
   visibleSeries().forEach(drawSeries);
+  drawPercentAxis();
   drawPointer();
 }
 
@@ -551,6 +656,13 @@ document.querySelector("#scale-button").addEventListener("click", (event) => {
   render();
 });
 
+document.querySelector("#percent-axis-button").addEventListener("click", (event) => {
+  state.percentAxis = !state.percentAxis;
+  event.currentTarget.classList.toggle("selected", state.percentAxis);
+  event.currentTarget.setAttribute("aria-pressed", String(state.percentAxis));
+  render();
+});
+
 document.querySelector("#reset-button").addEventListener("click", () => setBounds(...presets.civilization));
 
 canvas.addEventListener("pointerdown", (event) => {
@@ -611,6 +723,7 @@ let scenarioDrafts = [];
 let scenarioDraftSequence = 0;
 let scenarioCurve = [];
 let scenarioCurveAnchorYears = [];
+let scenarioPercentCurve = [];
 
 const scenarioFunctions = {
   "baby-boom": {
@@ -630,6 +743,12 @@ const scenarioFunctions = {
     amplitude: -0.008,
     description: "Smooth decline pulse · −0.8% annual growth at peak",
     formula: "P(t) × exp(−0.008 · ∫ pulse)",
+  },
+  "slow-peak-decline": {
+    kind: "peak",
+    logPeak: 0.35,
+    description: "Long symmetric arc · peaks about 42% above baseline halfway through",
+    formula: "P(t) × exp(0.35 · sin²(πu))",
   },
   "near-extinction": {
     kind: "collapse",
@@ -659,6 +778,11 @@ function pulseIntegral(elapsed, duration) {
 function smoothstep(elapsed, duration) {
   const u = clamp(elapsed / duration, 0, 1);
   return u * u * (3 - 2 * u);
+}
+
+function pulseValue(elapsed, duration) {
+  if (elapsed <= 0 || elapsed >= duration) return 0;
+  return Math.sin(Math.PI * elapsed / duration) ** 2;
 }
 
 function baselinePopulation(year) {
@@ -696,8 +820,62 @@ function scenarioMultiplier(year) {
     if (definition.kind === "rate") {
       return multiplier * Math.exp(definition.amplitude * pulseIntegral(elapsed, draft.duration));
     }
+    if (definition.kind === "peak") {
+      if (elapsed >= draft.duration) return multiplier;
+      const u = clamp(elapsed / draft.duration, 0, 1);
+      return multiplier * Math.exp(definition.logPeak * Math.sin(Math.PI * u) ** 2);
+    }
     return multiplier * (1 - definition.loss * smoothstep(elapsed, draft.duration));
   }, 1);
+}
+
+function baselineAnnualBirths(year) {
+  const points = state.trajectory.filter((point) => point.births != null);
+  if (!points.length) return 0;
+  if (year <= points[0].year) return points[0].births;
+
+  let low = 0;
+  let high = points.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    if (points[middle].year === year) return points[middle].births;
+    if (points[middle].year < year) low = middle + 1; else high = middle - 1;
+  }
+  if (low < points.length) {
+    const left = points[low - 1];
+    const right = points[low];
+    const u = (year - left.year) / (right.year - left.year);
+    return left.births + (right.births - left.births) * u;
+  }
+
+  const last = points[points.length - 1];
+  const reference = points.find((point) => point.year === last.year - 10) || points[points.length - 2];
+  const annualLogRate = Math.log(last.births / reference.births) / (last.year - reference.year);
+  return last.births * Math.exp(annualLogRate * (year - last.year));
+}
+
+function scenarioAnnualBirths(year) {
+  const populationFactor = scenarioMultiplier(year);
+  const fertilityFactor = scenarioDrafts.reduce((factor, draft) => {
+    const definition = scenarioFunctions[draft.type];
+    if (definition.kind !== "rate") return factor;
+    const elapsed = year - (scenarioBaseYear + draft.offset);
+    return factor * Math.max(0, 1 + definition.amplitude * 20 * pulseValue(elapsed, draft.duration));
+  }, 1);
+  return baselineAnnualBirths(year) * populationFactor * fertilityFactor;
+}
+
+function baselineCumulativeBirths(year) {
+  const points = state.trajectory;
+  if (!points.length) return 0;
+  const exact = points.find((point) => point.year === year);
+  if (exact) return exact.cumulative_births;
+  const rightIndex = points.findIndex((point) => point.year > year);
+  if (rightIndex <= 0) return points[0].cumulative_births;
+  const left = points[rightIndex - 1];
+  const right = points[rightIndex];
+  const u = (year - left.year) / (right.year - left.year);
+  return left.cumulative_births + (right.cumulative_births - left.cumulative_births) * u;
 }
 
 function scenarioHorizon() {
@@ -711,18 +889,30 @@ function rebuildScenarioCurve() {
   if (!scenarioDrafts.length || !state.population.length) {
     scenarioCurve = [];
     scenarioCurveAnchorYears = [];
+    scenarioPercentCurve = [];
     return;
   }
   const estimated = state.population.filter((point) => point.status !== "projection");
   const firstYear = Math.max(2023, estimated[estimated.length - 1]?.year || 2023);
   const lastYear = scenarioHorizon();
   scenarioCurve = [];
+  scenarioPercentCurve = [];
   scenarioCurveAnchorYears = [];
   for (let year = firstYear; year <= lastYear; year += 1) scenarioCurveAnchorYears.push(year);
   const quarterCount = (lastYear - firstYear) * 4;
+  let cumulativeBirths = baselineCumulativeBirths(firstYear);
+  let previousAnnualBirths = scenarioAnnualBirths(firstYear);
   for (let step = 0; step <= quarterCount; step += 1) {
     const year = firstYear + step / 4;
-    scenarioCurve.push({ year, value: baselinePopulation(year) * scenarioMultiplier(year), status: "scenario" });
+    const population = baselinePopulation(year) * scenarioMultiplier(year);
+    const annualBirths = scenarioAnnualBirths(year);
+    if (step > 0) cumulativeBirths += 0.25 * (previousAnnualBirths + annualBirths) / 2;
+    const percentDead = population <= 0
+      ? 100
+      : clamp(100 * (cumulativeBirths - population) / cumulativeBirths, 0, 100);
+    scenarioCurve.push({ year, value: population, status: "scenario" });
+    scenarioPercentCurve.push({ year, value: percentDead, status: "scenario" });
+    previousAnnualBirths = annualBirths;
   }
 }
 

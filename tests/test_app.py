@@ -19,7 +19,9 @@ class AppTestCase(unittest.TestCase):
         self.assertIn(b'value="100"', response.data)
         self.assertIn(b"Global baby boom", response.data)
         self.assertIn(b"Global total extinction catastrophe", response.data)
+        self.assertIn(b"Slow population peak and decline", response.data)
         self.assertIn(b"Scenario population", response.data)
+        self.assertIn(b'id="percent-axis-button"', response.data)
 
     def test_health(self) -> None:
         response = self.client.get("/api/health")
@@ -32,6 +34,9 @@ class AppTestCase(unittest.TestCase):
         self.assertIn(b"function pulseIntegral", response.data)
         self.assertIn(b"function smoothstep", response.data)
         self.assertIn(b"scenarioMultiplier", response.data)
+        self.assertIn(b"function percentDeadSeries", response.data)
+        self.assertIn(b"function scenarioAnnualBirths", response.data)
+        self.assertIn(b"scenarioPercentCurve", response.data)
         response.close()
 
     def test_world_population(self) -> None:
